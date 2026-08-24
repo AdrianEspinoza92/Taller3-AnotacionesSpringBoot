@@ -1,0 +1,26 @@
+spring:
+  application:
+    name: cuentas-service
+  datasource:
+    url: jdbc:mysql://localhost:3306/cuentas_db
+    username: cuentas_user
+    password: cuentas_pass
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics
+  endpoint:
+    health:
+      show-details: when-authorized

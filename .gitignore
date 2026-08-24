@@ -1,0 +1,7 @@
+.DS_Store
+
+### LaTeX aux files ###
+informe/*.aux
+informe/*.log
+informe/*.out
+informe/*.toc

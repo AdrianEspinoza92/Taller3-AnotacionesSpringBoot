@@ -1,0 +1,93 @@
+{
+  "info": {
+    "name": "Cuentas Service - Taller Spring Boot",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" }
+  ],
+  "auth": {
+    "type": "basic",
+    "basic": [
+      { "key": "username", "value": "admin" },
+      { "key": "password", "value": "admin123" }
+    ]
+  },
+  "item": [
+    {
+      "name": "0. Saludo (publico, sin auth)",
+      "request": {
+        "method": "GET",
+        "auth": { "type": "noauth" },
+        "url": { "raw": "{{baseUrl}}/api/saludo", "host": ["{{baseUrl}}"], "path": ["api", "saludo"] }
+      }
+    },
+    {
+      "name": "1. Crear cuenta (201 Created)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"numero\":\"001-123\",\"titular\":\"Ana Ruiz\",\"saldoInicial\":500}"
+        },
+        "url": { "raw": "{{baseUrl}}/api/cuentas", "host": ["{{baseUrl}}"], "path": ["api", "cuentas"] }
+      }
+    },
+    {
+      "name": "2. Listar cuentas (200 OK)",
+      "request": {
+        "method": "GET",
+        "url": { "raw": "{{baseUrl}}/api/cuentas", "host": ["{{baseUrl}}"], "path": ["api", "cuentas"] }
+      }
+    },
+    {
+      "name": "3. Obtener cuenta por id (200 OK)",
+      "request": {
+        "method": "GET",
+        "url": { "raw": "{{baseUrl}}/api/cuentas/1", "host": ["{{baseUrl}}"], "path": ["api", "cuentas", "1"] }
+      }
+    },
+    {
+      "name": "4. Crear cuenta invalida (400 Bad Request)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"numero\":\"\",\"titular\":\"\",\"saldoInicial\":-10}"
+        },
+        "url": { "raw": "{{baseUrl}}/api/cuentas", "host": ["{{baseUrl}}"], "path": ["api", "cuentas"] }
+      }
+    },
+    {
+      "name": "5. Eliminar cuenta (204 No Content)",
+      "request": {
+        "method": "DELETE",
+        "url": { "raw": "{{baseUrl}}/api/cuentas/1", "host": ["{{baseUrl}}"], "path": ["api", "cuentas", "1"] }
+      }
+    },
+    {
+      "name": "6. Obtener cuenta eliminada (404 Not Found)",
+      "request": {
+        "method": "GET",
+        "url": { "raw": "{{baseUrl}}/api/cuentas/1", "host": ["{{baseUrl}}"], "path": ["api", "cuentas", "1"] }
+      }
+    },
+    {
+      "name": "7. Actuator health (publico, sin auth)",
+      "request": {
+        "method": "GET",
+        "auth": { "type": "noauth" },
+        "url": { "raw": "{{baseUrl}}/actuator/health", "host": ["{{baseUrl}}"], "path": ["actuator", "health"] }
+      }
+    },
+    {
+      "name": "8. Actuator metrics (requiere auth)",
+      "request": {
+        "method": "GET",
+        "url": { "raw": "{{baseUrl}}/actuator/metrics", "host": ["{{baseUrl}}"], "path": ["actuator", "metrics"] }
+      }
+    }
+  ]
+}

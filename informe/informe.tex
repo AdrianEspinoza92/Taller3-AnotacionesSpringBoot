@@ -1,0 +1,406 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{caption}
+\usepackage{float}
+
+\definecolor{upsgreen}{HTML}{4C7A3A}
+\definecolor{upsdark}{HTML}{1F2937}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=upsgreen,
+    urlcolor=upsgreen,
+    citecolor=upsgreen,
+    pdftitle={Taller: Anotaciones de Spring Boot -- Informe de entrega},
+    pdfauthor={Adrian Espinoza}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{\small Taller: Anotaciones de Spring Boot}
+\lhead{\small cuentas-service}
+\cfoot{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newcommand{\capt}[3]{%
+    \begin{figure}[H]
+        \centering
+        \includegraphics[width=#2\textwidth]{capturas/#1}
+        \caption{#3}
+    \end{figure}
+}
+
+\begin{document}
+
+% ---------- PORTADA ----------
+\begin{titlepage}
+    \centering
+    \vspace*{1.5cm}
+    {\Large\bfseries DESARROLLO DE APLICACIONES EMPRESARIALES\par}
+    \vspace{0.3cm}
+    {\color{upsgreen}\rule{\linewidth}{1pt}}
+    \vspace{1cm}
+
+    {\huge\bfseries Taller práctico: Anotaciones de Spring Boot\par}
+    \vspace{0.5cm}
+    {\large\itshape De cero a un microservicio con persistencia en MySQL,\\
+    desplegado con Docker Compose y probado con Postman\par}
+
+    \vspace{2cm}
+    {\Large Informe de entrega\par}
+    \vspace{0.3cm}
+    {\large Microservicio: \texttt{cuentas-service}\par}
+
+    \vfill
+
+    \begin{tabular}{ll}
+        \textbf{Estudiante:} & Adrian Espinoza \\
+        \textbf{Profesor:} & Christian Merchán Millán \\
+        \textbf{Programa:} & Maestría en Software \\
+        \textbf{Curso:} & Desarrollo de Aplicaciones Empresariales \\
+        \textbf{Fecha:} & 23 de agosto de 2026 \\
+        \textbf{Repositorio:} & \url{https://github.com/AdrianEspinoza92/Taller3-AnotacionesSpringBoot} \\
+    \end{tabular}
+
+    \vspace{1.5cm}
+    {\color{upsgreen}\rule{\linewidth}{1pt}}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ---------- INTRODUCCION ----------
+\section{Introducción}
+
+Este informe documenta el desarrollo completo del taller práctico \emph{Anotaciones de Spring Boot}: la construcción de un microservicio REST (\texttt{cuentas-service}) con persistencia en MySQL, empaquetado en Docker y desplegado junto a su base de datos mediante Docker Compose, y finalmente validado de forma sistemática con Postman.
+
+El proyecto sigue la arquitectura por capas estándar de Spring Boot:
+
+\begin{center}
+\texttt{Controller (web) -> Service -> Repository -> Entity (domain)}
+\end{center}
+
+usando DTOs (\texttt{CrearCuentaRequest}, \texttt{CuentaResponse}) para desacoplar el contrato público de la API del modelo de persistencia JPA.
+
+El código fuente completo está disponible en el repositorio de GitHub: \url{https://github.com/AdrianEspinoza92/Taller3-AnotacionesSpringBoot}.
+
+% ---------- PASO 1 ----------
+\section{Paso 1 -- Generar el proyecto con Spring Initializr}
+
+El proyecto se generó desde \url{https://start.spring.io} con la siguiente configuración:
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+\textbf{Campo} & \textbf{Valor} \\
+\midrule
+Project & Maven \\
+Language & Java \\
+Spring Boot & 4.1.1 \\
+Group & \texttt{cam.banco} \\
+Artifact & \texttt{cuentas-service} \\
+Packaging & Jar \\
+Java & 17 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Dependencias añadidas: \textbf{Spring Web}, \textbf{Spring Data JPA}, \textbf{MySQL Driver} y \textbf{Validation}.
+
+% ---------- PASO 2 ----------
+\section{Paso 2 -- Explorar la estructura del proyecto}
+
+Se verificó que el proyecto generado compila y arranca correctamente ejecutando \texttt{./mvnw spring-boot:run} (posteriormente orquestado vía Docker Compose). La Figura~\ref{fig:paso2} muestra el arranque exitoso de \texttt{CuentasServiceApplication}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{capturas/paso2-1-terminal-arranque-app.jpg}
+    \caption{Arranque exitoso de la aplicación (\texttt{Started CuentasServiceApplication}).}
+    \label{fig:paso2}
+\end{figure}
+
+% ---------- PASO 3 ----------
+\section{Paso 3 -- Construir el primer endpoint REST}
+
+Se creó \texttt{SaludoController}, anotado con \texttt{@RestController} y \texttt{@GetMapping("/api/saludo")}, como verificación inicial de que Spring Boot responde peticiones HTTP antes de involucrar la base de datos.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.45\textwidth]{capturas/paso3-1-saludo-navegador.jpg}
+    \caption{Respuesta del endpoint \texttt{GET /api/saludo} en el navegador.}
+    \label{fig:paso3}
+\end{figure}
+
+% ---------- PASO 4 ----------
+\section{Paso 4 -- Conectar con MySQL y modelar la entidad Cuenta}
+
+Se configuró la conexión a MySQL en \texttt{application.yml} y se modeló la entidad \texttt{Cuenta} con JPA (\texttt{@Entity}, \texttt{@Table}, \texttt{@Id}, \texttt{@GeneratedValue}, \texttt{@Column}) y validaciones de Bean Validation (\texttt{@NotBlank}, \texttt{@PositiveOrZero}). El acceso a datos se implementó mediante \texttt{CuentaRepository}, una interfaz que extiende \texttt{JpaRepository<Cuenta, Long>}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.45\textwidth]{capturas/paso4-1-application-yml.jpg}
+    \caption{Configuración de la fuente de datos en \texttt{application.yml}.}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{capturas/paso4-2-cuenta-entity.jpg}
+    \caption{Entidad JPA \texttt{Cuenta.java}.}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{capturas/paso4-3-cuenta-repository.jpg}
+    \caption{Repositorio \texttt{CuentaRepository.java}.}
+\end{figure}
+
+Como evidencia de la conexión real a MySQL, la Figura~\ref{fig:ddl} muestra la sentencia DDL que Hibernate generó automáticamente (\texttt{ddl-auto: update}) para crear la tabla \texttt{cuentas}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{capturas/paso4-4-terminal-hibernate-ddl.jpg}
+    \caption{Hibernate creando la tabla \texttt{cuentas} en MySQL.}
+    \label{fig:ddl}
+\end{figure}
+
+% ---------- PASO 5 ----------
+\section{Paso 5 -- Capa de servicio y CRUD completo}
+
+Se implementaron los DTOs de entrada/salida, la capa \texttt{@Service} (\texttt{CuentaService}) con la lógica de negocio, y el controlador REST (\texttt{CuentaController}) con las cuatro operaciones CRUD: crear (\texttt{POST}), listar (\texttt{GET}), consultar por id (\texttt{GET /\{id\}}) y eliminar (\texttt{DELETE /\{id\}}).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{capturas/paso5-1-dto-crear-cuenta-request.jpg}
+    \caption{DTO de entrada \texttt{CrearCuentaRequest.java}.}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{capturas/paso5-2-dto-cuenta-response.jpg}
+    \caption{DTO de salida \texttt{CuentaResponse.java}.}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{capturas/paso5-3-cuenta-service.jpg}
+    \caption{Capa de servicio \texttt{CuentaService.java}.}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{capturas/paso5-4-cuenta-controller.jpg}
+    \caption{Controlador REST \texttt{CuentaController.java}.}
+\end{figure}
+
+Antes de las pruebas formales con Postman, se validó el CRUD completo por línea de comandos con \texttt{curl}, confirmando los códigos de estado esperados (\texttt{201}, \texttt{200}, \texttt{400}):
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{capturas/paso5-5-terminal-curl-validacion.jpg}
+    \caption{Validación end-to-end del CRUD vía \texttt{curl}.}
+\end{figure}
+
+% ---------- PASO 6 ----------
+\section{Paso 6 -- Dockerizar la aplicación con Docker Compose}
+
+Se creó un \texttt{Dockerfile} multi-etapa (build con Maven, runtime con \texttt{eclipse-temurin:17-jre-jammy}\footnote{Se utilizó la variante \texttt{jammy} en lugar de \texttt{alpine} porque esta última no publica imagen para arquitectura \texttt{arm64} (Apple Silicon), necesaria en la máquina de desarrollo.}) que ejecuta la aplicación con un usuario no root (\texttt{spring}), y un \texttt{docker-compose.yml} que orquesta la app junto a MySQL 8.4, con \texttt{healthcheck} y \texttt{depends\_on: condition: service\_healthy} para evitar condiciones de carrera en el arranque.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{capturas/paso6-1-dockerfile.jpg}
+    \caption{\texttt{Dockerfile} multi-etapa con usuario no root.}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{capturas/paso6-2-docker-compose.jpg}
+    \caption{\texttt{docker-compose.yml}: orquestación de \texttt{app} + \texttt{mysql}.}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{capturas/paso6-3-terminal-docker-ps.jpg}
+    \caption{\texttt{docker compose ps}: ambos contenedores corriendo (\texttt{mysql} healthy).}
+\end{figure}
+
+% ---------- PASO 7 ----------
+\section{Paso 7 -- Probar la API con Postman}
+
+Se ejecutaron las seis pruebas sistemáticas definidas en el taller, en orden, sobre la colección de Postman \texttt{Cuentas-Service.postman\_collection.json}.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{clll}
+\toprule
+\textbf{\#} & \textbf{Petición} & \textbf{Resultado esperado} & \textbf{Resultado obtenido} \\
+\midrule
+1 & POST crear cuenta        & 201 Created           & 201 Created \\
+2 & GET listar cuentas       & 200 OK                & 200 OK \\
+3 & GET cuenta por id        & 200 OK                & 200 OK \\
+4 & POST cuenta inválida     & 400 Bad Request       & 400 Bad Request \\
+5 & DELETE cuenta             & 204 No Content         & 204 No Content \\
+6 & GET cuenta eliminada     & 500 (error, ya no existe) & 500 Internal Server Error \\
+\bottomrule
+\end{tabular}
+\caption{Resultados de las pruebas del paso 7.}
+\end{table}
+
+\noindent\textbf{Nota sobre la prueba 6:} el resultado \texttt{500} es el esperado por diseño del taller tal como se planteó originalmente, no un error del proyecto. \texttt{CuentaController.obtener()} delega en \texttt{CuentaService.buscarPorId()}, que en ese momento lanzaba \texttt{IllegalArgumentException} sin un \texttt{@ExceptionHandler} que la manejara, por lo que Spring Boot respondía \texttt{500} en vez de un \texttt{404} más apropiado. Esta limitación se corrigió como parte de las mejoras implementadas en la Sección~\ref{sec:buenas-practicas}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{capturas/paso7-1-crear-cuenta.png}
+    \caption{Prueba 1 -- POST crear cuenta (201 Created).}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{capturas/paso7-2-listar-cuentas.png}
+    \caption{Prueba 2 -- GET listar cuentas (200 OK).}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{capturas/paso7-3-cuenta-por-id.png}
+    \caption{Prueba 3 -- GET cuenta por id (200 OK).}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{capturas/paso7-4-crear-cuenta-invalida.png}
+    \caption{Prueba 4 -- POST cuenta inválida (400 Bad Request).}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{capturas/paso7-5-eliminar-cuenta.png}
+    \caption{Prueba 5 -- DELETE cuenta (204 No Content).}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{capturas/paso7-6-obtener-cuenta-eliminada.png}
+    \caption{Prueba 6 -- GET cuenta eliminada (500, comportamiento esperado).}
+\end{figure}
+
+% ---------- MEJORAS IMPLEMENTADAS ----------
+\section{Mejoras implementadas: buenas prácticas para producción}
+\label{sec:buenas-practicas}
+
+El taller simplificó intencionalmente varias decisiones de diseño para completarse en 60 minutos (Tabla~\ref{tab:practicas}). En vez de dejarlas únicamente como recomendaciones, se implementaron directamente sobre \texttt{cuentas-service} los cuatro próximos pasos sugeridos por el taller: Spring Security, Flyway, Spring Boot Actuator y pruebas automatizadas con JUnit 5 + Mockito, junto con la corrección del manejo de errores (404 en vez de 500).
+
+\begin{table}[H]
+\centering
+\begin{tabular}{p{6.5cm}p{3.7cm}p{3.5cm}}
+\toprule
+\textbf{En el taller usamos\ldots} & \textbf{En producción se recomienda\ldots} & \textbf{Estado} \\
+\midrule
+\texttt{ddl-auto: update} & Flyway (migraciones versionadas) & \textbf{Implementado} \\
+\addlinespace
+Sin autenticación en los endpoints & Spring Security (Basic Auth) & \textbf{Implementado} \\
+\addlinespace
+Sin Actuator expuesto & Actuator con \texttt{/health} y \texttt{/metrics} protegidos & \textbf{Implementado} \\
+\addlinespace
+Manejo de errores por defecto (404 inexistente $\rightarrow$ 500) & \texttt{@RestControllerAdvice} & \textbf{Implementado} \\
+\addlinespace
+Sin pruebas automatizadas & JUnit 5 + Mockito & \textbf{Implementado} \\
+\addlinespace
+Credenciales en \texttt{application.yml} / \texttt{.env} versionable & Variables de entorno vía gestor de secretos (Vault, Docker secret) & Pendiente \\
+\addlinespace
+Contenedor \texttt{app} sin límites de recursos & Límites de CPU/memoria, red interna restringida & Pendiente (usuario no root ya aplicado desde el paso 6) \\
+\addlinespace
+MySQL en el mismo \texttt{docker-compose.yml} & Base de datos gestionada (RDS, Cloud SQL) & Pendiente (fuera del alcance de un entorno local) \\
+\bottomrule
+\end{tabular}
+\caption{Checklist de buenas prácticas: taller vs. producción, con estado de implementación.}
+\label{tab:practicas}
+\end{table}
+
+\subsection{Flyway: migraciones versionadas}
+
+Se reemplazó \texttt{ddl-auto: update} por \texttt{ddl-auto: validate} y se agregó la migración \texttt{V1\_\_create\_cuentas\_table.sql}, que Flyway ejecuta automáticamente al arrancar la aplicación, antes de que Hibernate valide el esquema.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.4\textwidth]{capturas/paso8-7-flyway-migration-sql.jpg}
+    \caption{Migración \texttt{V1\_\_create\_cuentas\_table.sql}.}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{capturas/paso8-1-terminal-flyway.jpg}
+    \caption{Flyway creando la tabla \texttt{flyway\_schema\_history} y aplicando la migración V1 al arrancar.}
+\end{figure}
+
+\subsection{Spring Security y Actuator}
+
+Se agregó \texttt{SecurityConfig} con autenticación HTTP Basic: el endpoint \texttt{/api/saludo} y \texttt{/actuator/health} quedan públicos (útiles para health checks de un orquestador), mientras que \texttt{/api/cuentas/**} y el resto de endpoints de Actuator (\texttt{/actuator/metrics}) requieren autenticación.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.55\textwidth]{capturas/paso8-5-security-config.jpg}
+    \caption{\texttt{SecurityConfig.java}: usuario en memoria + reglas de autorización por ruta.}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.55\textwidth]{capturas/paso8-2-terminal-security-actuator.jpg}
+    \caption{Verificación: rutas públicas responden 200, rutas protegidas responden 401 sin credenciales y 200 con ellas.}
+\end{figure}
+
+\subsection{Corrección del manejo de errores (404 en vez de 500)}
+
+Se creó la excepción de dominio \texttt{CuentaNotFoundException} y un \texttt{GlobalExceptionHandler} (\texttt{@RestControllerAdvice}) que la traduce a una respuesta \texttt{404 Not Found} con un cuerpo JSON descriptivo. \texttt{CuentaService.buscarPorId()} y \texttt{eliminar()} ahora lanzan esta excepción en vez de propagar un \texttt{IllegalArgumentException} sin manejar.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.55\textwidth]{capturas/paso8-6-global-exception-handler.jpg}
+    \caption{\texttt{GlobalExceptionHandler.java}.}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.55\textwidth]{capturas/paso8-3-terminal-404-fix.jpg}
+    \caption{La misma petición de la prueba 6 del paso 7 ahora responde 404 en vez de 500.}
+\end{figure}
+
+\subsection{Pruebas automatizadas: JUnit 5 + Mockito}
+
+Se agregó \texttt{CuentaServiceTest}, con seis pruebas unitarias que mockean \texttt{CuentaRepository} y cubren los casos de crear, listar, buscar por id (encontrada y no encontrada) y eliminar (existente y no existente), verificando además que \texttt{eliminar()} ya no invoca \texttt{repository.deleteById()} cuando la cuenta no existe.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.55\textwidth]{capturas/paso8-8-cuenta-service-test.jpg}
+    \caption{\texttt{CuentaServiceTest.java} (extracto).}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.4\textwidth]{capturas/paso8-4-terminal-tests.jpg}
+    \caption{\texttt{./mvnw test}: 7 pruebas ejecutadas, 0 fallos.}
+\end{figure}
+
+% ---------- CIERRE ----------
+\section{Cierre y conclusiones}
+
+Se completó el ciclo completo propuesto por el taller: generación del proyecto, primer endpoint, modelado de datos, persistencia con MySQL, CRUD con buenas prácticas, empaquetado en Docker y pruebas sistemáticas con Postman. Adicionalmente, se implementaron cuatro de los próximos pasos sugeridos por el taller (Sección~\ref{sec:buenas-practicas}): migraciones versionadas con Flyway, autenticación con Spring Security, observabilidad con Actuator, y pruebas automatizadas con JUnit 5 + Mockito, además de corregir el manejo de errores para devolver 404 en vez de 500. El patrón \texttt{Controller -> Service -> Repository -> Entity} implementado en \texttt{cuentas-service} es la base reutilizable para microservicios posteriores del curso.
+
+\subsection*{Pendientes fuera del alcance de este entorno local}
+\begin{itemize}
+    \item Reemplazar Basic Auth con \textbf{OAuth2/JWT} para un esquema de autenticación más robusto.
+    \item Inyectar credenciales vía un \textbf{gestor de secretos} (Vault, Docker secret) en vez de \texttt{.env}.
+    \item Aplicar límites de CPU/memoria al contenedor y aislar la red interna.
+    \item Migrar a una \textbf{base de datos gestionada} (RDS, Cloud SQL) fuera del ciclo de vida del contenedor de la app.
+\end{itemize}
+
+\end{document}
